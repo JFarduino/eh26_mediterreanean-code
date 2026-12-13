@@ -1,13 +1,13 @@
 """
-synthetic_cube.py - OFFLINE TEST DATA ONLY
-==========================================
+synthetic.py - OFFLINE TEST DATA ONLY
+=====================================
 
 Builds lazy (dask) stand-ins for the two ESA 4DMED / Mediterranean datacubes with
 the *same* grid, dimension order, variable names, units, depth sign convention and
 chunking as the real GeoZarr stores, plus an approximate Ianos-like track.
 
-It exists so the notebook can be run end to end without network access
-(``USE_SYNTHETIC_DATA = True`` in the notebook configuration). The fields are
+It exists so the workflow can be run end to end without network access
+(``medicane extract --synthetic``, and the offline tests). The fields are
 analytic and only *loosely* realistic (a warm stratified upper ocean with a
 storm-induced cooling / mixed-layer deepening / chlorophyll response along the
 track). NEVER use results computed from this module for science.
@@ -75,10 +75,13 @@ def _land_mask() -> np.ndarray:
 
 
 def _storm_geometry(track: pd.DataFrame):
-    """Distance (km) of every grid cell to the track and time of closest approach."""
-    tt = pd.to_datetime(track["datetime_utc"], utc=True).dt.tz_localize(None)
+    """Distance (km) of every grid cell to the track and time of closest approach.
+
+    ``track`` is a cleaned track (columns time, lon, lat) as returned by ``tracks.load_track``.
+    """
+    tt = track.time
     lat0 = np.deg2rad(36.0)
-    xy_tr = np.c_[track.longitude.values * 111.2 * np.cos(lat0), track.latitude.values * 111.2]
+    xy_tr = np.c_[track.lon.values * 111.2 * np.cos(lat0), track.lat.values * 111.2]
     lo, la = np.meshgrid(LON, LAT)
     xy = np.c_[lo.ravel() * 111.2 * np.cos(lat0), la.ravel() * 111.2]
     d, i = cKDTree(xy_tr).query(xy)
@@ -125,8 +128,16 @@ def _fields(time, lat_i, lon_i, depth_pos, dist, tca, land):
     return out
 
 
-def open_synthetic_cubes(track: pd.DataFrame, start="2020-09-01", end="2020-09-30"):
-    """Return (bio_cube, surface_cube) lazily, mimicking group '0' of the real stores."""
+def open_synthetic_cubes(track: pd.DataFrame, start=None, end=None, margin_days: int = 20):
+    """Return (bio_cube, surface_cube) lazily, mimicking group '0' of the real stores.
+
+    ``track`` is a cleaned track (columns time, lon, lat). The cubes cover ``start`` to
+    ``end``, by default the storm period with ``margin_days`` on each side. The cubes
+    keep the raw conventions of the stores (negative depths): pass them through
+    ``cubes.standardise_cube`` like the real ones.
+    """
+    start = start or track.time.iloc[0].floor("D") - pd.Timedelta(days=margin_days)
+    end = end or track.time.iloc[-1].floor("D") + pd.Timedelta(days=margin_days)
     time = pd.date_range(start, end, freq="D").values.astype("datetime64[ns]")
     dist, tca = _storm_geometry(track)
     land = _land_mask()

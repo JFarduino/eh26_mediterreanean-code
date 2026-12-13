@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "medicane-ocean"
+version = "0.1.0"
+description = "Upper-ocean response to a Medicane, sampled along the storm track in the ESA 4DMED-Sea datacubes"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "pandas",
+    "scipy",
+    "xarray>=2025.1",
+    "dask",
+    "zarr>=3",
+    "fsspec",
+    "aiohttp",
+    "requests",
+    "netcdf4",
+    "matplotlib>=3.8",
+    "cmocean",
+]
+
+[project.scripts]
+medicane = "medicane_ocean.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["medicane_ocean*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The default run is offline. The tests that read the EarthCODE object storage download a few
+# hundred megabytes and run on request only:  python -m pytest -m network
+addopts = ["-m", "not network"]
+markers = ["network: reads the EarthCODE object storage"]
