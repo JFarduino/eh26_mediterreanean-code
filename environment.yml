@@ -6,14 +6,17 @@ dependencies:
   - numpy
   - pandas
   - scipy
-  - xarray>=2024.6
+  - xarray>=2025.1
   - dask
-  - zarr>=2.17
+  # The EarthCODE stores are Zarr v3 with sharding: zarr-python 2.x cannot read them.
+  - zarr>=3
   - fsspec
   - aiohttp
   - requests
   - netcdf4
-  - matplotlib>=3.8
+  # matplotlib-base: the full "matplotlib" package adds the Qt toolkit (about 500 MB with its
+  # LLVM/clang dependencies), which neither the notebook nor the command line uses.
+  - matplotlib-base>=3.8
   - cmocean
   - panel>=1.4
   - holoviews>=1.19
@@ -21,3 +24,4 @@ dependencies:
   - jupyterlab
   - ipykernel
   - jupyter_bokeh
+  - pytest

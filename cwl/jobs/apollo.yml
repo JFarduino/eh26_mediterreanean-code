@@ -1,0 +1,6 @@
+# Medicane Apollo (24-31 October 2021), hourly track: another storm, inside the coverage
+# of the datacube.
+track:
+  class: File
+  path: ../../data/medicanes/low_res_track/Apollo.csv
+storm_name: Apollo

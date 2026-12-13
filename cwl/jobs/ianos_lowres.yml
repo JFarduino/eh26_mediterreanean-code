@@ -1,0 +1,6 @@
+# The same storm on its hourly reference track (13-21 September 2020, other CSV layout).
+# The first positions lie south of the datacube grid and are ignored with a warning.
+track:
+  class: File
+  path: ../../data/medicanes/low_res_track/Ianos.csv
+storm_name: Ianos hourly

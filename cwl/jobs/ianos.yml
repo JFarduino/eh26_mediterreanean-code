@@ -1,0 +1,6 @@
+# Medicane Ianos (14-18 September 2020) on its 5-minute DeMeTrA track: the case study of
+# the hackathon notebook. The products must match those in outputs/ianos.
+track:
+  class: File
+  path: ../../data/medicanes/high_res_track/ianos.csv
+storm_name: Ianos

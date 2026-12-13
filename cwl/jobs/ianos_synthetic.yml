@@ -1,0 +1,16 @@
+# Offline test of the workflow wiring: analytic stand-in cubes, a short window and few
+# depths, so both steps run in about a minute without network. NOT real data.
+track:
+  class: File
+  path: ../../data/medicanes/high_res_track/ianos.csv
+storm_name: Ianos synthetic
+synthetic: true
+days_before: 1
+days_after: 1
+max_depth: 40
+avg_half_widths: [0, 1]
+map_depths: [3, 30]
+hovmoller_depths: [3, 30]
+variables: [temperature, chlorophyll]
+dpi: 60
+workers: 4

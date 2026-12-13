@@ -1,0 +1,13 @@
+# Keep the build context small: the image only needs the environment file and,
+# later, the Python package. Data, outputs and notebooks are mounted at run time.
+.git
+.github
+outputs
+figures
+data
+final_notebooks
+*.ipynb
+**/__pycache__
+.pytest_cache
+.venv
+.pixi
