@@ -1,0 +1,115 @@
+name: CI
+
+# Every push and pull request: build the image, run the offline tests and run the CWL
+# workflow in Docker on the analytic test cubes. Nothing here reads the real datacubes.
+#
+# The jobs that do (several GB of downloads) run on request only:
+# Actions > CI > Run workflow > tick "real_data".
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      real_data:
+        description: Also run the tests and CWL jobs that read the real datacubes
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: medicane-ocean:0.1.0     # the name the CWL tools ask for (DockerRequirement)
+
+jobs:
+  offline:
+    name: Tests and workflow (offline)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          tags: ${{ env.IMAGE }}
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Tests (analytic cubes, no network)
+        run: |
+          docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD:/work" "$IMAGE" python -m pytest -q -p no:cacheprovider
+
+      - name: Install cwltool
+        run: pipx install cwltool
+
+      - name: Validate the CWL documents
+        run: |
+          for document in cwl/extract.cwl cwl/figures.cwl cwl/medicane-workflow.cwl; do
+            cwltool --validate "$document"
+          done
+
+      - name: Run the workflow in Docker on the analytic cubes
+        run: |
+          cwltool --outdir out/ianos_synthetic cwl/medicane-workflow.cwl cwl/jobs/ianos_synthetic.yml
+          test -s out/ianos_synthetic/products/ianos_synthetic_alongtrack_profiles.nc
+          test -s out/ianos_synthetic/products/run_config.json
+          test -s out/ianos_synthetic/figures/03c_section_at_passage_anomaly.png
+          test -s out/ianos_synthetic/figures/ianos_synthetic_influence_by_box.csv
+
+  real-data:
+    name: Real datacubes (on request)
+    if: github.event_name == 'workflow_dispatch' && inputs.real_data
+    needs: offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          tags: ${{ env.IMAGE }}
+          load: true
+          cache-from: type=gha
+
+      - name: Tests against the real datacubes (Ianos vs the notebook run, Apollo, Helios)
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD:/work" "$IMAGE" python -m pytest -q -p no:cacheprovider -m network
+
+      - name: Install cwltool
+        run: pipx install cwltool
+
+      - name: Helios lies outside the datacube coverage - the workflow must fail with exit code 4
+        run: |
+          if cwltool --outdir out/helios cwl/medicane-workflow.cwl cwl/jobs/helios.yml 2> helios.log; then
+            cat helios.log
+            echo "::error::the Helios job succeeded but it should have failed"
+            exit 1
+          fi
+          cat helios.log
+          grep -q "exited with status: 4" helios.log
+
+      - name: Apollo, an hourly track of another storm
+        run: cwltool --outdir out/apollo cwl/medicane-workflow.cwl cwl/jobs/apollo.yml
+
+      - name: Ianos, the case study of the notebook
+        run: cwltool --outdir out/ianos cwl/medicane-workflow.cwl cwl/jobs/ianos.yml
+
+      - name: Keep the figures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: figures
+          path: out/*/figures
+          if-no-files-found: ignore

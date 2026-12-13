@@ -6,6 +6,9 @@
 * `figures` Figures created along the way and used for the presentation are stored here.
 * `outputs` Folder where the final notebook is saving results and figures. 
 * `data` Shared dataset can be shared here. Here we added low resolution (1h) and high resolution (5min) track points of Ianos as csv.  
+* `medicane_ocean` Python package and `medicane` command line: the analysis of the final notebook as reusable code.
+* `cwl` Common Workflow Language workflow (extraction, then figures) and one job file per storm.
+* `tests` Tests of the package. `scripts` holds a quick check that the remote datacubes can be read.
 
 *DISCLAIMER*: A good part of the code was made using AI tools which provided a python code that we checked for accuracy and scientific validity.
 
@@ -52,6 +55,55 @@ Physical and biogeochemical variables were obtained from the ESA-funded project 
 - Biomass increases at the surface (indexed by chlorophyll-a) as a consequence of water column mixing and increase in nutrient availability  
 - The use of AI tools helped obtain faster results but still needs some fine tuning and supervision to what concerns generating outputs (both code and visualization)
 - The analysis of additional variables available in the datacube would provide a more comprehensive assessment of the interplay between Medicane occurrence and upper-ocean dynamics, enhancing our understanding of the physical and biogeochemical processes involved.
+
+## Reusable workflow (command line and CWL)
+
+The analysis of `Earth_Hackathon_2026_FINAL.ipynb` is also available as a Python package (`medicane_ocean`), a command line (`medicane`) and a [Common Workflow Language](https://www.commonwl.org/) workflow, so that it can be repeated for another storm track and time window.
+
+It has two steps. `extract` reads the datacubes along the track and writes the products (NetCDF, CSV and `run_config.json`). `figures` draws the static figures from those products alone, without network access. The products are the files the dashboards read.
+
+**Build the environment.** Docker is the only prerequisite.
+
+```bash
+docker build -t medicane-ocean:0.1.0 .
+```
+
+**Run it for a storm**, here Medicane Apollo (October 2021), in one of three ways:
+
+```bash
+# command line: products in outputs/apollo, figures in outputs/apollo/figures
+docker run --rm -v "$PWD:/work" medicane-ocean:0.1.0 \
+    medicane run --track data/medicanes/low_res_track/Apollo.csv --out outputs/apollo
+
+# CWL workflow, with cwltool and Docker
+cwltool --outdir outputs/apollo cwl/medicane-workflow.cwl cwl/jobs/apollo.yml
+
+# CWL workflow where cwltool cannot run natively (Windows): cwltool is in the image
+docker run --rm -v "$PWD:/work" medicane-ocean:0.1.0 \
+    cwltool --no-container --outdir outputs/apollo cwl/medicane-workflow.cwl cwl/jobs/apollo.yml
+```
+
+In PowerShell write `${PWD}` instead of `$PWD`. A full run reads about 3 GB from the EarthCODE object storage: 40 minutes for Ianos on a home connection, much less on a platform next to the data. `python scripts/smoke_remote_read.py`, run the same way, checks in a few seconds that the datacube can be read from where you are.
+
+**Inputs.** The track is a CSV in one of two layouts, recognised from its header: `datetime_utc,longitude,latitude[,pressure]` with ISO 8601 times, or `time,pres,lon,lat` with times written `YYYYMMDDHH`. The time window, depth range, averaging boxes, map depths and data sources are options, listed by `medicane extract --help` and as the inputs of `cwl/medicane-workflow.cwl`. Their defaults are the values of the notebook. `--config outputs/ianos/run_config.json` starts from the parameters of an earlier run.
+
+**Limits.** The depth-resolved datacube covers 2016-01-01 to 2022-08-01 on the Mediterranean grid (6°W-36°E, 30.3°N-46°N). A run that cannot proceed stops with a message and one of these exit codes, which the CWL tool declares as failures:
+
+| Exit code | Meaning |
+|---|---|
+| 3 | the track file cannot be used |
+| 4 | the storm is outside the time coverage of the datacube (`cwl/jobs/helios.yml` is an example) |
+| 5 | the track never crosses the ocean part of the grid |
+| 6 | the datacube cannot be reached; reads cut by the network are retried five times first |
+
+**Tests.**
+
+```bash
+docker run --rm -v "$PWD:/work" medicane-ocean:0.1.0 python -m pytest             # offline, about 3 minutes
+docker run --rm -v "$PWD:/work" medicane-ocean:0.1.0 python -m pytest -m network  # reads the real datacubes
+```
+
+For Ianos, a full extraction with this package gives products identical to those of the notebook run stored in `outputs/ianos`: every variable of the two NetCDF files, value for value. The offline tests check that the package finds the same 856 track pixels and the same influence table as that run; the `network` tests repeat the comparison of the temperature fields on a new extraction.
 
 ## Outlooks 
 - Validation against in situ observations: comparing our results with available measurements to assess the accuracy and suitability of 4DMED-Sea for investigating ocean responses to extreme events.
