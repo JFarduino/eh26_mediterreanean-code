@@ -9,9 +9,19 @@
 #
 FROM mambaorg/micromamba:2.10.0-ubuntu24.04
 
-# Scientific environment: the same file the notebook uses.
-COPY --chown=$MAMBA_USER:$MAMBA_USER environment.yml /tmp/environment.yml
-RUN micromamba install -y -n base -f /tmp/environment.yml \
+# Scientific environment. By default, the exact versions the results were validated with
+# (environment.lock.yml, pinned for linux-64). On another architecture, or with
+#     --build-arg ENVIRONMENT=environment.yml
+# it is solved anew from the loose requirements of environment.yml, the file the notebook
+# uses. scripts/export_lock.py explains how to refresh the lock file.
+ARG TARGETARCH
+ARG ENVIRONMENT=""
+COPY --chown=$MAMBA_USER:$MAMBA_USER environment.yml environment.lock.yml /tmp/
+RUN if [ -n "$ENVIRONMENT" ]; then spec="$ENVIRONMENT"; \
+    elif [ "$TARGETARCH" = "amd64" ]; then spec=environment.lock.yml; \
+    else spec=environment.yml; echo "no lock file for '$TARGETARCH': solving environment.yml"; fi \
+    && echo "environment built from $spec" \
+    && micromamba install -y -n base -f "/tmp/$spec" \
     && micromamba clean --all --yes
 
 # CWL runners start the container with an arbitrary user and do not activate the
@@ -26,7 +36,7 @@ ENV PATH=/opt/conda/bin:$PATH \
 # Workflow runner, kept in its own layer so the environment above stays cached.
 # It lets the workflow be run inside this image with `cwltool --no-container`
 # on machines where cwltool cannot run natively (Windows).
-RUN pip install --no-cache-dir cwltool
+RUN pip install --no-cache-dir cwltool==3.3.20261106131234
 
 # The workflow itself: the `medicane` command. Its dependencies are the environment above.
 COPY --chown=$MAMBA_USER:$MAMBA_USER pyproject.toml README.md /opt/medicane-ocean/

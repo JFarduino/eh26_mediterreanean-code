@@ -347,15 +347,29 @@ class SectionFigures:
         return fig
 
 
+def stamp_synthetic(fig) -> None:
+    """Write across a figure that it shows the analytic test cubes, not observations."""
+    stamp = fig.text(0.5, 0.5, "SYNTHETIC TEST DATA - NOT OBSERVATIONS", ha="center", va="center", rotation=20,
+                     fontsize=2.4 * fig.get_figwidth(), weight="bold", color="#d62728", alpha=0.35, zorder=1000)
+    stamp.set_in_layout(False)
+
+
 def render_all(products: Products, fig_dir, cfg: RunConfig | None = None) -> list[Path]:
-    """Write every figure of a run, and the influence table, into ``fig_dir``. Returns the paths written."""
+    """Write every figure of a run, and the influence table, into ``fig_dir``. Returns the paths written.
+
+    Figures drawn from the analytic test cubes are stamped as such: they look like results.
+    """
     cfg = cfg or products.config
     fig_dir = Path(fig_dir)
     fig_dir.mkdir(parents=True, exist_ok=True)
     figures = SectionFigures(products.along, products.track, cfg)
     sel, dpi, written = figures.sel, cfg.fig_dpi, []
 
-    def save(fig, name, dpi=dpi):
+    def save(fig, name, dpi=dpi, pdf=None):
+        if products.synthetic:
+            stamp_synthetic(fig)
+        if pdf is not None:
+            pdf.savefig(fig)
         fig.savefig(fig_dir / name, dpi=dpi)
         plt.close(fig)
         written.append(fig_dir / name)
@@ -370,9 +384,7 @@ def render_all(products: Products, fig_dir, cfg: RunConfig | None = None) -> lis
         else:
             with PdfPages(fig_dir / "01_sections_per_day.pdf") as pdf:
                 for i, day in enumerate(sel.time.values, start=1):
-                    fig = figures.day_section(day)
-                    pdf.savefig(fig)
-                    save(fig, f"01_section_DAY{i:02d}_{pd.Timestamp(day):%Y%m%d}.png")
+                    save(figures.day_section(day), f"01_section_DAY{i:02d}_{pd.Timestamp(day):%Y%m%d}.png", pdf=pdf)
             written.append(fig_dir / "01_sections_per_day.pdf")
 
             ocean_pixels = np.flatnonzero(sel.is_ocean.values)

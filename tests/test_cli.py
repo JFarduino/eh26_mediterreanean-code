@@ -2,8 +2,10 @@ import json
 
 import pytest
 
-from helpers import APOLLO, IANOS_5MIN, NOTEBOOK_RUN
+from helpers import APOLLO, IANOS_5MIN, NOTEBOOK_RUN, REPO
 from medicane_ocean.cli import _extract_config, build_parser, main
+from medicane_ocean.config import RunConfig
+from medicane_ocean.tracks import load_track
 
 
 def test_help_lists_the_three_commands(capsys):
@@ -50,7 +52,8 @@ def test_storm_name_defaults_to_the_track_file_name():
     assert cfg.days_before == 5 and cfg.avg_half_widths == [0, 1, 2]        # everything else: notebook defaults
 
 
-def test_config_of_an_earlier_run_is_the_base_and_options_override_it():
+def test_config_of_an_earlier_run_is_the_base_and_options_override_it(monkeypatch):
+    monkeypatch.chdir(REPO)                             # the stored track path is relative to the repository
     args = build_parser().parse_args(["extract", "--config", str(NOTEBOOK_RUN / "run_config.json"),
                                       "--days-after", "3", "--map-depths", "5", "40", "--out", "x"])
     cfg = _extract_config(args)
@@ -74,3 +77,24 @@ def test_run_command_end_to_end(tmp_path):
     assert "03c_section_at_passage_anomaly.png" in figures and "04c_hovmoller_anomaly_003m.png" in figures
     assert "ianos_test_influence_by_box.csv" in figures
     assert len([n for n in figures if n.startswith("01_section_DAY")]) == 7      # 14-18 September +/- 1 day
+
+
+def test_config_falls_back_to_the_track_stored_with_the_run(tmp_path, caplog):
+    """A run made by a workflow runner records the staging path of its track, which is gone afterwards."""
+    RunConfig(storm_name="Apollo", track_csv="/tmp/staging-that-is-gone/Apollo.csv").write(tmp_path)
+    load_track(APOLLO).to_csv(tmp_path / "apollo_track_clean.csv", index=False)
+    for config in (tmp_path / "run_config.json", tmp_path):            # the file, or the directory that holds it
+        args = build_parser().parse_args(["extract", "--config", str(config), "--out", "x"])
+        assert _extract_config(args).track_csv == str(tmp_path / "apollo_track_clean.csv")
+    # an explicit --track still wins
+    args = build_parser().parse_args(["extract", "--config", str(tmp_path), "--track", str(IANOS_5MIN), "--out", "x"])
+    assert _extract_config(args).track_csv == str(IANOS_5MIN)
+
+
+@pytest.mark.parametrize("content", [None, "{ not json", "[1, 2]"])
+def test_unreadable_configuration_is_a_usage_error(tmp_path, caplog, content):
+    config = tmp_path / "run_config.json"
+    if content is not None:
+        config.write_text(content)
+    assert main(["extract", "--config", str(config), "--out", str(tmp_path / "out")]) == 2
+    assert "run configuration" in caplog.text

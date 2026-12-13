@@ -9,6 +9,7 @@ Both are recognised from the header, so no format has to be named.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 from pathlib import Path
 
@@ -93,6 +94,12 @@ def smooth_track(track: pd.DataFrame, minutes: int) -> pd.DataFrame:
     out = track.copy()
     out["lon"], out["lat"] = positions.lon.values, positions.lat.values
     return out
+
+
+def track_digest(track: pd.DataFrame) -> str:
+    """SHA-256 of a cleaned track: the same for a given set of positions whatever the file
+    it was read from, its layout, its line endings or the place it was staged."""
+    return hashlib.sha256(track.to_csv(index=False, lineterminator="\n").encode()).hexdigest()
 
 
 def describe(track: pd.DataFrame, name: str) -> str:

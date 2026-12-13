@@ -27,6 +27,9 @@ from .errors import MedicaneError
 
 WATER_MASK_FILE = "med_water_mask.nc"
 
+# Value of the `source_*` attributes of products made from the analytic test cubes.
+SYNTHETIC_SOURCE = "SYNTHETIC TEST DATA - not observations"
+
 
 @dataclass
 class Products:
@@ -35,6 +38,11 @@ class Products:
     track: pd.DataFrame
     water_mask: xr.DataArray | None
     config: RunConfig
+
+    @property
+    def synthetic(self) -> bool:
+        """True when the products come from the analytic test cubes and hold no real data."""
+        return self.along.attrs.get("source_depth_resolved") == SYNTHETIC_SOURCE
 
 
 def _clean_attr(v):

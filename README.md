@@ -69,6 +69,8 @@ It has two steps. `extract` reads the datacubes along the track and writes the p
 docker build -t medicane-ocean:0.1.0 .
 ```
 
+The image is built from `environment.lock.yml`, the exact versions the results were validated with, so that it can be rebuilt later with the same ones. `environment.yml` says what the project needs, with loose bounds, and is the file to create a local conda environment from. After changing it, refresh the lock file as `scripts/export_lock.py` explains.
+
 **Run it for a storm**, here Medicane Apollo (October 2021), in one of three ways:
 
 ```bash
@@ -86,7 +88,7 @@ docker run --rm -v "$PWD:/work" medicane-ocean:0.1.0 \
 
 In PowerShell write `${PWD}` instead of `$PWD`. A full run reads about 3 GB from the EarthCODE object storage: 40 minutes for Ianos on a home connection, much less on a platform next to the data. `python scripts/smoke_remote_read.py`, run the same way, checks in a few seconds that the datacube can be read from where you are.
 
-**Inputs.** The track is a CSV in one of two layouts, recognised from its header: `datetime_utc,longitude,latitude[,pressure]` with ISO 8601 times, or `time,pres,lon,lat` with times written `YYYYMMDDHH`. The time window, depth range, averaging boxes, map depths and data sources are options, listed by `medicane extract --help` and as the inputs of `cwl/medicane-workflow.cwl`. Their defaults are the values of the notebook. `--config outputs/ianos/run_config.json` starts from the parameters of an earlier run.
+**Inputs.** The track is a CSV in one of two layouts, recognised from its header: `datetime_utc,longitude,latitude[,pressure]` with ISO 8601 times, or `time,pres,lon,lat` with times written `YYYYMMDDHH`. The time window, depth range, averaging boxes, map depths and data sources are options, listed by `medicane extract --help` and as the inputs of `cwl/medicane-workflow.cwl`. Their defaults are the values of the notebook. `--config outputs/ianos/run_config.json` starts from the parameters of an earlier run, and from its track: if the original file is gone, the cleaned copy stored with the products is used.
 
 **Limits.** The depth-resolved datacube covers 2016-01-01 to 2022-08-01 on the Mediterranean grid (6°W-36°E, 30.3°N-46°N). A run that cannot proceed stops with a message and one of these exit codes, which the CWL tool declares as failures:
 
@@ -103,6 +105,8 @@ In PowerShell write `${PWD}` instead of `$PWD`. A full run reads about 3 GB from
 docker run --rm -v "$PWD:/work" medicane-ocean:0.1.0 python -m pytest             # offline, about 3 minutes
 docker run --rm -v "$PWD:/work" medicane-ocean:0.1.0 python -m pytest -m network  # reads the real datacubes
 ```
+
+The offline tests, and the `synthetic` input of the workflow, replace the datacubes by analytic stand-ins on the same grid. Their products hold no real data, and every figure drawn from them is stamped "SYNTHETIC TEST DATA".
 
 For Ianos, a full extraction with this package gives products identical to those of the notebook run stored in `outputs/ianos`: every variable of the two NetCDF files, value for value. The offline tests check that the package finds the same 856 track pixels and the same influence table as that run; the `network` tests repeat the comparison of the temperature fields on a new extraction.
 

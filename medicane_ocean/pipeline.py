@@ -24,8 +24,8 @@ from .cubes import open_cubes, select_variables, standardise_cube
 from .diagnostics import add_derived
 from .extract import extract_along_track
 from .grid import analysis_window, passage_day, track_to_pixels
-from .io import load_products, write_products
-from .tracks import describe, load_track, smooth_track
+from .io import SYNTHETIC_SOURCE, load_products, write_products
+from .tracks import describe, load_track, smooth_track, track_digest
 
 log = logging.getLogger(__name__)
 
@@ -37,8 +37,11 @@ def run_extract(cfg: RunConfig, out_dir, synthetic: bool = False, progress: bool
     (offline tests only; the products are marked as synthetic and hold no real data).
     """
     with dask.config.set(scheduler="threads", num_workers=cfg.dask_num_workers), xr.set_options(keep_attrs=True):
-        track = smooth_track(load_track(cfg.track_csv), cfg.smooth_track_minutes)
-        log.info(describe(track, cfg.storm_name))
+        # `given` is the cleaned input track, stored with the products; `track` is what the
+        # pixels are computed from. They differ only when smoothing is on.
+        given = load_track(cfg.track_csv)
+        track = smooth_track(given, cfg.smooth_track_minutes)
+        log.info(describe(given, cfg.storm_name))
 
         if synthetic:
             from .testing.synthetic import open_synthetic_cubes
@@ -55,19 +58,22 @@ def run_extract(cfg: RunConfig, out_dir, synthetic: bool = False, progress: bool
 
         along, maps = extract_along_track(cubes, pixels, days, cfg, progress=progress)
         along = add_derived(along, cfg)
-        source = "SYNTHETIC TEST DATA - not observations" if synthetic else None
+        source = SYNTHETIC_SOURCE if synthetic else None
         along.attrs.update({
             "title": f"Medicane {cfg.storm_name}: ESA 4DMED-Sea profiles collocated along the storm track",
             "source_depth_resolved": source or cfg.bio_cube_url,
             "source_surface": source or cfg.surface_cube_url,
             "cube_level": cfg.cube_level, "track_file": cfg.track_csv,
+            # the path above is only where the file was at run time (a temporary directory under a
+            # workflow runner); the digest identifies the positions, stored in <storm>_track_clean.csv
+            "track_sha256": track_digest(given),
             "box_definition": f"box=k: mean over (2k+1)^2 pixels ({cfg.avg_shape}) centred on the track pixel, NaN-aware",
             "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "software": f"medicane-ocean {__version__}",
         })
         maps.attrs.update(along.attrs, title=f"Medicane {cfg.storm_name}: 4DMED-Sea maps around the track")
 
-        written = write_products(Path(out_dir), cfg, track, pixels, along, maps, cubes.water_mask)
+        written = write_products(Path(out_dir), cfg, given, pixels, along, maps, cubes.water_mask)
     for path in written:
         log.info("%-40s %8.1f MB", path.name, path.stat().st_size / 1e6)
     return written

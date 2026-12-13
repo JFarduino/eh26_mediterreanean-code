@@ -4,7 +4,7 @@ synthetic.py - OFFLINE TEST DATA ONLY
 
 Builds lazy (dask) stand-ins for the two ESA 4DMED / Mediterranean datacubes with
 the *same* grid, dimension order, variable names, units, depth sign convention and
-chunking as the real GeoZarr stores, plus an approximate Ianos-like track.
+chunking as the real GeoZarr stores. The storm response follows the track it is given.
 
 It exists so the workflow can be run end to end without network access
 (``medicane extract --synthetic``, and the offline tests). The fields are
@@ -26,42 +26,6 @@ LAT = (30.27083397 + np.arange(378) / 24.0).astype("float32")
 DEPTH_NEG = -np.arange(3, 151, dtype="float32")          # 4dmed-bp.zarr: -3 ... -150
 BIO_CHUNKS = (7, 63, 92, 25)                              # (time, lat, lon, depth)
 SURF_CHUNKS = (1, 189, 506)                               # (time, lat, lon)
-
-# Approximate Ianos waypoints (lon, lat, time, pressure) - illustrative only.
-_IANOS_WAYPOINTS = [
-    ("2020-09-14T23:50", 16.40, 32.40, 1007),
-    ("2020-09-15T12:00", 17.10, 33.40, 1005),
-    ("2020-09-16T00:00", 17.60, 34.30, 1003),
-    ("2020-09-16T12:00", 18.20, 35.20, 1000),
-    ("2020-09-17T00:00", 18.90, 36.10, 996),
-    ("2020-09-17T12:00", 19.70, 37.00, 990),
-    ("2020-09-18T00:00", 20.45, 37.75, 986),
-    ("2020-09-18T06:00", 21.00, 37.95, 989),   # landfall W Peloponnese
-    ("2020-09-18T18:00", 22.20, 37.30, 995),
-    ("2020-09-19T06:00", 23.20, 36.20, 999),
-    ("2020-09-19T18:00", 23.80, 34.90, 1002),
-    ("2020-09-20T06:00", 24.30, 33.60, 1005),
-    ("2020-09-20T18:00", 24.80, 32.60, 1008),
-]
-
-
-def make_synthetic_track(path=None, freq="5min") -> pd.DataFrame:
-    """Ianos-like 5-minute track (datetime_utc, longitude, latitude, pressure)."""
-    wp = pd.DataFrame(_IANOS_WAYPOINTS, columns=["t", "lon", "lat", "p"])
-    wp["t"] = pd.to_datetime(wp["t"], utc=True)
-    t = pd.date_range(wp.t.iloc[0], wp.t.iloc[-1], freq=freq)
-    x = (wp.t - wp.t.iloc[0]).dt.total_seconds().values
-    xi = (t - wp.t.iloc[0]).total_seconds().values
-    from scipy.interpolate import PchipInterpolator
-    df = pd.DataFrame({
-        "datetime_utc": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "longitude": np.round(PchipInterpolator(x, wp.lon)(xi), 3),
-        "latitude": np.round(PchipInterpolator(x, wp.lat)(xi), 3),
-        "pressure": np.round(PchipInterpolator(x, wp.p)(xi), 1),
-    })
-    if path is not None:
-        df.to_csv(path, index=False)
-    return df
 
 
 def _land_mask() -> np.ndarray:

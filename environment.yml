@@ -1,3 +1,5 @@
+# What the project needs, with loose bounds. The exact versions the results were validated
+# with are in environment.lock.yml, which the Docker image is built from.
 name: medicane
 channels:
   - conda-forge
@@ -14,9 +16,11 @@ dependencies:
   - aiohttp
   - requests
   - netcdf4
-  # matplotlib-base: the full "matplotlib" package adds the Qt toolkit (about 500 MB with its
+  # matplotlib-base: the full "matplotlib" package adds the Qt toolkit (about 900 MB with its
   # LLVM/clang dependencies), which neither the notebook nor the command line uses.
-  - matplotlib-base>=3.8
+  # Below 3.13: cmocean still passes an argument that matplotlib announces it will remove in
+  # 3.13 (MatplotlibDeprecationWarning on import). Lift the bound once cmocean is updated.
+  - matplotlib-base>=3.8,<3.13
   - cmocean
   - panel>=1.4
   - holoviews>=1.19

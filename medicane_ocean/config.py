@@ -138,4 +138,10 @@ class RunConfig:
         path = Path(path)
         if path.is_dir():
             path = path / CONFIG_FILE
-        return cls.from_dict(json.loads(path.read_text()))
+        try:
+            values = json.loads(path.read_text())
+        except (OSError, ValueError) as exc:        # missing or unreadable file, invalid JSON
+            raise ConfigError(f"cannot read the run configuration {path}: {exc}") from exc
+        if not isinstance(values, dict):
+            raise ConfigError(f"{path} does not hold a run configuration (a JSON object is expected)")
+        return cls.from_dict(values)

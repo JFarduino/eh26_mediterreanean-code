@@ -102,6 +102,15 @@ def _extract_config(args: argparse.Namespace) -> RunConfig:
         given.setdefault("storm_name", Path(args.track).stem)
     elif not args.config:
         raise ConfigError("give the storm track with --track (or an earlier run with --config)")
+    elif not Path(base.track_csv).exists():
+        # The track of the earlier run is no longer where it was (a workflow runner stages its
+        # inputs in temporary directories). The cleaned copy stored with the products holds the
+        # same positions.
+        directory = args.config if args.config.is_dir() else args.config.parent
+        kept = sorted(directory.glob("*_track_clean.csv"))
+        if kept:
+            log.info("track %s not found: using the copy stored with the run, %s", base.track_csv, kept[0])
+            given["track_csv"] = str(kept[0])
     return replace(base, **given)
 
 

@@ -1,12 +1,15 @@
 """The two workflow steps, offline: extraction on the analytic cubes, figures from products."""
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from helpers import APOLLO, IANOS_5MIN, NOTEBOOK_RUN
+from medicane_ocean import plots
 from medicane_ocean.config import RunConfig
 from medicane_ocean.diagnostics import influence_table
 from medicane_ocean.io import load_products
 from medicane_ocean.pipeline import run_extract, run_figures
+from medicane_ocean.tracks import load_track, track_digest
 
 MEASURED = {"temperature", "salinity", "density", "chlorophyll", "u_geo", "v_geo",
             "sss", "surface_density", "ugos", "vgos", "adt"}
@@ -67,9 +70,13 @@ def test_known_storm_response_is_recovered(synthetic_ianos):
         assert -10 < table.loc[npix, "Δ dcm_depth"] < 0
 
 
-def test_figures_step_needs_only_the_products(synthetic_ianos, tmp_path):
+def test_figures_step_needs_only_the_products(synthetic_ianos, tmp_path, monkeypatch):
+    stamped = []
+    monkeypatch.setattr(plots, "stamp_synthetic", stamped.append)
     written = run_figures(synthetic_ianos, tmp_path / "figures", {"fig_dpi": 50})
     names = sorted(p.name for p in written)
+    # these products come from the analytic cubes: every figure must say so
+    assert len(stamped) == len([n for n in names if n.endswith(".png")])
     assert names == sorted(p.name for p in (tmp_path / "figures").iterdir())
     assert all(p.stat().st_size > 0 for p in written)
     days = pd.date_range("2020-09-11", "2020-09-22")
@@ -80,6 +87,36 @@ def test_figures_step_needs_only_the_products(synthetic_ianos, tmp_path):
                 + [f"{kind}_{z:03d}m.png" for kind in ("04b_hovmoller", "04c_hovmoller_anomaly") for z in (3, 30, 50, 100)])
     assert set(expected) <= set(names)
     assert len([n for n in names if n.startswith("02_pixel_")]) == 4
+
+
+def test_only_synthetic_products_are_flagged(synthetic_ianos):
+    assert load_products(synthetic_ianos).synthetic
+    assert not load_products(NOTEBOOK_RUN).synthetic
+
+
+def test_stamp_says_the_figure_is_not_observations():
+    fig = plt.figure()
+    plots.stamp_synthetic(fig)
+    assert [t.get_text() for t in fig.texts] == ["SYNTHETIC TEST DATA - NOT OBSERVATIONS"]
+    plt.close(fig)
+
+
+def test_products_identify_their_track(synthetic_ianos):
+    """The path of the track is only where it was at run time; the digest and the stored copy identify it."""
+    products = load_products(synthetic_ianos)
+    digest = track_digest(load_track(IANOS_5MIN))
+    assert products.along.attrs["track_sha256"] == products.maps.attrs["track_sha256"] == digest
+    assert track_digest(load_track(synthetic_ianos / "ianos_track_clean.csv")) == digest
+
+
+def test_stored_track_is_the_input_even_when_it_is_smoothed(tmp_path):
+    cfg = RunConfig(storm_name="Ianos", track_csv=str(IANOS_5MIN), smooth_track_minutes=60, days_before=0, days_after=0,
+                    max_depth_m=10, avg_half_widths=[0], map_depths_m=[3], dask_num_workers=4)
+    run_extract(cfg, tmp_path, synthetic=True, progress=False)
+    # the stored copy is the track as given, so a later run from it smooths once, not twice
+    assert track_digest(load_track(tmp_path / "ianos_track_clean.csv")) == track_digest(load_track(IANOS_5MIN))
+    # the pixels follow the smoothed track: without its zigzags it crosses far fewer cells than the 856 of the input
+    assert load_products(tmp_path).along.sizes["pixel"] < 500
 
 
 def test_hourly_track_runs_through_the_extraction(tmp_path):

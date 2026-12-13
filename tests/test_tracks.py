@@ -4,7 +4,7 @@ import pytest
 from helpers import APOLLO, IANOS_5MIN
 from medicane_ocean.errors import TrackError
 from medicane_ocean.grid import haversine_km
-from medicane_ocean.tracks import load_track, smooth_track
+from medicane_ocean.tracks import load_track, smooth_track, track_digest
 
 
 def path_length_km(track) -> float:
@@ -98,3 +98,15 @@ def test_smoothing_removes_the_detection_jitter():
 def test_smoothing_is_off_by_default():
     track = load_track(IANOS_5MIN)
     assert smooth_track(track, 0) is track
+
+
+def test_digest_identifies_the_positions_not_the_file(tmp_path):
+    rows = "2021-10-24T16:00:00Z,14.0,34.5,1012.5\n2021-10-24T17:00:00Z,14.25,36.0,1011.5\n"
+    (tmp_path / "iso.csv").write_text("datetime_utc,longitude,latitude,pressure\n" + rows)
+    (tmp_path / "windows.csv").write_bytes(("datetime_utc,longitude,latitude,pressure\n" + rows).replace("\n", "\r\n").encode())
+    (tmp_path / "compact.csv").write_text("time,pres,lon,lat\n2021102416,1012.5,14.0,34.5\n2021102417,1011.5,14.25,36.0\n")
+    (tmp_path / "moved.csv").write_text("time,pres,lon,lat\n2021102416,1012.5,14.0,34.5\n2021102417,1011.5,14.5,36.0\n")
+    digest = {name: track_digest(load_track(tmp_path / f"{name}.csv")) for name in ("iso", "windows", "compact", "moved")}
+    assert digest["iso"] == digest["windows"] == digest["compact"]      # layout and line endings do not matter
+    assert digest["moved"] != digest["iso"]                             # one position differs
+    assert len(digest["iso"]) == 64
