@@ -7,7 +7,7 @@ class: CommandLineTool
 cwlVersion: v1.1
 hints:
   DockerRequirement:
-    dockerPull: ghcr.io/jfarduino/eh26-medicane-notebook:8d924b4710fadd4ed38a8a65dd839672b7ec8718
+    dockerPull: ghcr.io/jfarduino/eh26-medicane-notebook:e621c9fd36a390d2be6af539b5e219f5df4a9311
 inputs:
   STORM_NAME:
     inputBinding:
@@ -52,7 +52,9 @@ outputs:
     type: Directory
 requirements:
   ResourceRequirement:
+    coresMax: 1
     coresMin: 1
+    ramMax: 1024
     ramMin: 1024
 s:codeRepository: https://github.com/esa-earthcode-hackathon/eh26_mediterreanean-code
 s:description: Export the products of the Medicane ocean-response analysis as a STAC

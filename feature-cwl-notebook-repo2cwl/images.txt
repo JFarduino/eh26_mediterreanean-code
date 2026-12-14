@@ -1,1 +1,1 @@
-ghcr.io/jfarduino/eh26-medicane-notebook:8d924b4710fadd4ed38a8a65dd839672b7ec8718
+ghcr.io/jfarduino/eh26-medicane-notebook:e621c9fd36a390d2be6af539b5e219f5df4a9311

@@ -7,7 +7,7 @@ class: CommandLineTool
 cwlVersion: v1.1
 hints:
   DockerRequirement:
-    dockerPull: ghcr.io/jfarduino/eh26-medicane-notebook:8d924b4710fadd4ed38a8a65dd839672b7ec8718
+    dockerPull: ghcr.io/jfarduino/eh26-medicane-notebook:e621c9fd36a390d2be6af539b5e219f5df4a9311
 inputs:
   CUBE_LEVEL:
     default: '0'
@@ -80,7 +80,9 @@ requirements:
   NetworkAccess:
     networkAccess: true
   ResourceRequirement:
+    coresMax: 2
     coresMin: 2
+    ramMax: 4096
     ramMin: 4096
 s:codeRepository: https://github.com/esa-earthcode-hackathon/eh26_mediterreanean-code
 s:description: Upper-ocean response to a Medicane along its track, from the ESA 4DMED-Sea

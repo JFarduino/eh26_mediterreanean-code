@@ -114,7 +114,7 @@ $graph:
   baseCommand: /app/cwl/bin/steps/01_extract
   hints:
     DockerRequirement:
-      dockerPull: ghcr.io/jfarduino/eh26-medicane-notebook:8d924b4710fadd4ed38a8a65dd839672b7ec8718
+      dockerPull: ghcr.io/jfarduino/eh26-medicane-notebook:e621c9fd36a390d2be6af539b5e219f5df4a9311
   arguments:
   - --
   inputs:
@@ -186,7 +186,9 @@ $graph:
       networkAccess: true
     ResourceRequirement:
       coresMin: 2
+      coresMax: 2
       ramMin: 4096
+      ramMax: 4096
   s:softwareVersion: 1.0.0
   s:keywords:
   - medicane
@@ -203,7 +205,7 @@ $graph:
   baseCommand: /app/cwl/bin/steps/02_figures
   hints:
     DockerRequirement:
-      dockerPull: ghcr.io/jfarduino/eh26-medicane-notebook:8d924b4710fadd4ed38a8a65dd839672b7ec8718
+      dockerPull: ghcr.io/jfarduino/eh26-medicane-notebook:e621c9fd36a390d2be6af539b5e219f5df4a9311
   arguments:
   - --
   inputs:
@@ -267,7 +269,9 @@ $graph:
       networkAccess: false
     ResourceRequirement:
       coresMin: 1
+      coresMax: 1
       ramMin: 2048
+      ramMax: 2048
   s:softwareVersion: 1.0.0
   s:keywords:
   - medicane
@@ -290,7 +294,9 @@ $graph:
   - $(inputs.figures.path)
   requirements:
     ResourceRequirement:
+      coresMin: 1
       coresMax: 1
+      ramMin: 512
       ramMax: 512
   hints:
     DockerRequirement:
@@ -312,7 +318,7 @@ $graph:
   baseCommand: /app/cwl/bin/steps/03_export_stac
   hints:
     DockerRequirement:
-      dockerPull: ghcr.io/jfarduino/eh26-medicane-notebook:8d924b4710fadd4ed38a8a65dd839672b7ec8718
+      dockerPull: ghcr.io/jfarduino/eh26-medicane-notebook:e621c9fd36a390d2be6af539b5e219f5df4a9311
   arguments:
   - --
   inputs:
@@ -360,7 +366,9 @@ $graph:
   requirements:
     ResourceRequirement:
       coresMin: 1
+      coresMax: 1
       ramMin: 1024
+      ramMax: 1024
   s:softwareVersion: 1.0.0
   s:keywords:
   - medicane

@@ -1,1 +1,1 @@
-ghcr.io/jfarduino/eh26-medicane-notebook@sha256:c9068854430b01d65389105553a9a36dc0ca0ae80cf1814ce8431846e532c6c1
+ghcr.io/jfarduino/eh26-medicane-notebook@sha256:49609a5628aa56c2ec01b788e857613dbb115cd276b48406e00fd14d18c19975
