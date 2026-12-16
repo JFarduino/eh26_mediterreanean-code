@@ -91,6 +91,15 @@ jobs:
           ls results-geozarr results-geozarr/ianos_geozarr.zarr
           test -f results-geozarr/ianos_geozarr.zarr/zarr.json   # a Zarr v3 store
 
+      - name: Run the whole notebook as one tool (same job)
+        run: |
+          "$RUNNER_TEMP/cwltool/bin/cwltool" --outdir results-notebook \
+              cwl/Earth_Hackathon_2026_FINAL_for_cwl.cwl cwl/jobs/ianos_quick.yml
+          ls -lR results-notebook | head -80
+          test -f results-notebook/run_config.json
+          test -f results-notebook/ianos_level_maps.nc
+          [ -n "$(ls -A results-notebook/figures)" ]   # the figures were drawn
+
       - name: Check the image named by the CWL files
         run: |
           # every tool that runs in our image must name exactly the image built above
@@ -157,3 +166,8 @@ jobs:
             cwl/*.cwl
             cwl/images.txt
             cwl/image-digest.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notebook-results-ianos-quick
+          path: results-notebook

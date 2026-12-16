@@ -211,8 +211,10 @@ cwl/build.sh                      # image + CWL files of this folder
 
 ## The image
 
-`.github/workflows/cwl-image.yml` runs `cwl/build.sh` on GitHub, then runs the workflow and the
-GeoZarr step on the quick job as a test. Only a release publishes the image:
+`.github/workflows/cwl-image.yml` runs `cwl/build.sh` on GitHub, then runs the workflow, the
+GeoZarr step and the whole notebook as one tool (`Earth_Hackathon_2026_FINAL_for_cwl.cwl`) on the
+quick job as a test; the products of the notebook are attached to the run as the artifact
+`notebook-results-ianos-quick`. Only a release publishes the image:
 
 * on a push to `main` or to a `feature/cwl-*` branch, and on a manual run, the image is built
   and tested, and nothing is published;
