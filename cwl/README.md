@@ -18,8 +18,9 @@ Nothing is rewritten by hand. The CWL is generated from the notebooks by
 (ipython2cwl), the method of [GeoLabs/KindGrove](https://github.com/GeoLabs/KindGrove/tree/feature/step-notebooks).
 It
 
-1. builds a Docker image with [repo2docker](https://repo2docker.readthedocs.io/), from
-   `environment.yml`, as Binder would;
+1. builds a Docker image with [repo2docker](https://repo2docker.readthedocs.io/), from the
+   Dockerfile that `cwl/build.sh` puts at the root of what it gives, `cwl/image/Dockerfile` (see
+   [What is in the image](#what-is-in-the-image));
 2. turns each notebook it is given that carries `CWL...` annotations into a command in that image
    and a CWL `CommandLineTool`;
 3. chains the step notebooks into a CWL `Workflow`, as `workflow.yml` (at the root) says.
@@ -31,7 +32,8 @@ As in KindGrove, the name says it: `cwl/build.sh` gives `jupyter-repo2cwl` only
 * the notebooks of the root whose name ends in `_for_cwl.ipynb`, today
   `Earth_Hackathon_2026_FINAL_for_cwl.ipynb`;
 * the step notebooks, all of `steps/`;
-* `cwl/` (the CWL written by hand), `workflow.yml`, `environment.yml` and `LICENSE`.
+* `cwl/` (the CWL written by hand, and `cwl/image/`, the recipe of the image), `workflow.yml`
+  and `LICENSE`.
 
 Each of these notebooks that carries `CWL...` annotations becomes a tool, named after its path
 (`steps/01_extract.ipynb` gives `steps_01_extract.cwl`). The other notebooks
@@ -194,7 +196,7 @@ the format the notebook reads (`datetime_utc,longitude,latitude`); the hourly tr
 
 ## Regenerate it
 
-After changing the final notebook, `environment.yml` or `workflow.yml`:
+After changing the final notebook, `cwl/image/` or `workflow.yml`:
 
 ```bash
 python cwl/make_steps.py          # step notebooks from the final notebook
@@ -256,11 +258,30 @@ Three things to know:
   `IMAGE=ghcr.io/<owner>/eh26-medicane-notebook:<version> SKIP_BUILD=1 cwl/build.sh` and
   commit.
 
+### What is in the image
+
+Only what the tools need to run. `cwl/image/Dockerfile` explains each step:
+
+* Debian (slim), with no compiler, no Jupyter server and no conda;
+* in `/opt/conda`, Python, IPython (the scripts start with `#!/usr/bin/env ipython`) and the
+  packages the scripts import, listed in `cwl/image/environment.yml`. It takes the light variants
+  `matplotlib-base` and `dask-core` and leaves out the dashboard (Panel, HoloViews, Bokeh);
+* in `/app`, what `build.sh` gives, with the scripts of the tools in `/app/cwl/bin`.
+
+That is about 0.2 GB to download and 0.7 GB on disk. Up to `v1.0.0`, repo2docker built the image
+from `environment.yml` on its own base image: 1.3 GB to download and 4.5 GB on disk, for
+compilers, a Jupyter server, a second Python environment, the Qt interface of matplotlib and the
+dashboard.
+
+`environment.yml`, at the root, stays the environment to work on the notebooks, with JupyterLab and
+the dashboard. A package that the notebooks start to import goes into both files.
+
 ## Limits
 
-* `environment.yml` does not pin versions, so each build takes the current ones (Python 3.15 at
-  the time of writing). The check below was made with such an image.
-* The interactive dashboard of Section 3 needs a Jupyter kernel and is skipped in the tools.
+* `cwl/image/environment.yml` pins only Python (3.15), so each build takes the current versions of
+  the other packages. The check below was made with such an image.
+* The interactive dashboard of Section 3 needs a Jupyter kernel and Panel, which the image does
+  not have: it is skipped in the tools.
 * The notebooks of `final_notebooks/` are not `*_for_cwl.ipynb` and are left out.
 * `extract` and `figures` both declare the inputs of the configuration cell, so `figures` also
   takes the track although it does not use it.

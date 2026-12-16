@@ -1,3 +1,6 @@
+# Environment to work on the notebooks (JupyterLab, the Panel dashboard, validation/).
+# The image of the CWL tools has its own, smaller one: cwl/image/environment.yml. A package that
+# the notebooks start to import goes into both.
 name: medicane
 channels:
   - conda-forge

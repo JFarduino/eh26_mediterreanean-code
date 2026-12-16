@@ -146,6 +146,8 @@ jobs:
 
       - name: Summary
         run: |
+          size="$(docker image inspect --format '{{.Size}}' "$IMAGE" | numfmt --to=si)"
+          printf 'Image size on disk: %sB\n\n' "$size" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
             {

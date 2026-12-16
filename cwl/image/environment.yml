@@ -1,0 +1,28 @@
+# Environment of the image of the CWL tools (cwl/image/Dockerfile): only what the scripts that
+# jupyter-repo2cwl makes from the notebooks import when they run in batch. The environment to work
+# on the notebooks, with the Panel dashboard and JupyterLab, is environment.yml at the root.
+#
+# Lighter variants are chosen on purpose:
+#   matplotlib-base  matplotlib without the Qt GUI backends (PySide6, Qt6, LLVM: ~0.8 GB);
+#                    the tools only write PNG and PDF files
+#   dask-core        dask without distributed, bokeh and pyarrow (~0.26 GB); the tools only
+#                    use dask.array and dask.diagnostics
+# Left out: panel, holoviews, bokeh, jupyter_bokeh (the dashboard: its cell is skipped in batch),
+# jupyterlab and ipykernel (no server in the image), scipy and gsw (not imported).
+name: base
+channels:
+  - conda-forge
+dependencies:
+  - python=3.15
+  - ipython          # the scripts start with #!/usr/bin/env ipython
+  - numpy
+  - pandas
+  - xarray>=2024.6
+  - dask-core
+  - zarr>=3          # the GeoZarr step writes zarr_format=3
+  - fsspec
+  - aiohttp          # fsspec reads the remote datacubes over HTTPS
+  - netcdf4
+  - pystac
+  - matplotlib-base>=3.8
+  - cmocean

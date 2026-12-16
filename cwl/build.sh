@@ -9,15 +9,18 @@
 # version. An image built here then hides the published one on this machine: `docker pull` it
 # to get it back.
 #
-# jupyter-repo2cwl (ipython2cwl) does the work: it builds a Docker image with repo2docker (from
-# environment.yml), turns every notebook it is given that carries "CWL..." annotations into a
-# command in that image and a CWL CommandLineTool, and chains the step notebooks into a CWL
-# Workflow as workflow.yml says. As in GeoLabs/KindGrove, it is given only:
+# jupyter-repo2cwl (ipython2cwl) does the work: it builds a Docker image with repo2docker, turns
+# every notebook it is given that carries "CWL..." annotations into a command in that image and a
+# CWL CommandLineTool, and chains the step notebooks into a CWL Workflow as workflow.yml says. As
+# in GeoLabs/KindGrove, it is given only:
 #
 #   *_for_cwl.ipynb    the notebooks of the root to turn into a tool (one tool each);
 #   steps/             the step notebooks (one tool each, chained by workflow.yml when listed there);
-#   cwl/               the CWL written by hand (list_figures.cwl);
-#   workflow.yml, environment.yml, LICENSE.
+#   cwl/               the CWL written by hand (list_figures.cwl) and the image (cwl/image/);
+#   workflow.yml, LICENSE;
+#   Dockerfile         a copy of cwl/image/Dockerfile: repo2docker builds it instead of its own
+#                      image, with the environment of the tools, cwl/image/environment.yml, not
+#                      environment.yml (that one is for working on the notebooks, with Jupyter).
 #
 # Any other notebook, and the data and results of the repository, stay out of the image.
 #
@@ -41,26 +44,22 @@ python3 "$repo/cwl/make_steps.py" --check     # the step notebooks follow the fi
 for_cwl="$(git -C "$repo" ls-tree --name-only HEAD | grep '_for_cwl\.ipynb$' || true)"
 mkdir "$work/repo"
 # shellcheck disable=SC2086  # $for_cwl: one word per notebook, none when there is no such notebook
-git -C "$repo" archive HEAD -- $for_cwl steps cwl workflow.yml environment.yml LICENSE \
+git -C "$repo" archive HEAD -- $for_cwl steps cwl workflow.yml LICENSE \
     | tar -x -C "$work/repo"
+# A Dockerfile at the root: repo2docker builds it rather than its own image (see cwl/image/).
+cp "$work/repo/cwl/image/Dockerfile" "$work/repo/Dockerfile"
 echo "notebooks given to jupyter-repo2cwl:"
 ( cd "$work/repo" && find . -name '*.ipynb' | sed 's|^\./|  |' | sort )
 
 mkdir "$work/cwl"
 # repo2docker does not rebuild an image whose name already exists locally.
 [ -n "${SKIP_BUILD:-}" ] || docker image rm --force "$IMAGE" > /dev/null 2>&1 || true
-# repo2docker creates the image user after the person who runs it: use a neutral name.
+# repo2docker names the image user after the person who runs it: use a neutral name. The
+# Dockerfile makes the commands executable by every user (ipython2cwl lets only their owner run
+# them, and a CWL runner starts the container as the person who runs it).
 LOGNAME=jovyan USER=jovyan jupyter-repo2cwl "$work/repo" -o "$work/cwl" \
     --workflow-manifest workflow.yml --docker-pull "$IMAGE" ${SKIP_BUILD:+--skip-build}
-
-# ipython2cwl lets only the owner of the commands execute them, that is, the user id of whoever
-# built the image. A CWL runner starts the container as the person who runs it: open them to all.
-[ -n "${SKIP_BUILD:-}" ] || docker build --quiet --tag "$IMAGE" - <<EOF
-FROM $IMAGE
-USER root
-RUN chmod -R a+rX /app/cwl/bin
-USER jovyan
-EOF
+[ -n "${SKIP_BUILD:-}" ] || docker image ls "$IMAGE"
 
 cp "$work"/cwl/*.cwl "$work/cwl/images.txt" "$repo/cwl/"
 ls -1 "$work/cwl" | sed 's|^|wrote cwl/|'
